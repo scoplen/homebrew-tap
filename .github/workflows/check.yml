@@ -1,0 +1,48 @@
+name: Test Homebrew formula
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install sssh on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install from this checkout, test and uninstall
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew --version
+          if command -v sssh; then
+            echo "An existing sssh installation is on PATH" >&2
+            exit 1
+          fi
+          brew tap scoplen/tap "file://$GITHUB_WORKSPACE"
+          brew trust --formula scoplen/tap/sssh
+          brew install sssh
+          test "$(command -v sssh)" = "$(brew --prefix)/bin/sssh"
+          brew test sssh
+          brew uninstall sssh
+          test ! -e "$(brew --prefix)/bin/sssh"
+          test ! -L "$(brew --prefix)/bin/sssh"
+          brew untrust --formula scoplen/tap/sssh
+          brew install --formula scoplen/tap/sssh
+          test "$(command -v sssh)" = "$(brew --prefix)/bin/sssh"
+          sssh --version
+          brew test scoplen/tap/sssh
+          brew uninstall scoplen/tap/sssh
+          test ! -e "$(brew --prefix)/bin/sssh"
+          test ! -L "$(brew --prefix)/bin/sssh"
+          brew untap scoplen/tap
